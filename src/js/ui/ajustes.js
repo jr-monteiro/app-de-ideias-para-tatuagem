@@ -2,7 +2,8 @@
 import * as db from '../db.js';
 import { h, botao, trocar, plural, data, tamanhoLegivel } from './dom.js';
 import { estado, ouvir, mudar } from './estado.js';
-import { confirmar, pedirTexto } from './folha.js';
+import { abrirFolha, confirmar, pedirTexto } from './folha.js';
+import { abrirEmbutido } from './embutido.js';
 import { avisar, avisarErro } from './avisos.js';
 import { exportarAgora, importarArquivo, confirmarEntrega } from './copias.js';
 import { criarColecao } from './adicionar.js';
@@ -97,6 +98,15 @@ export function telaAjustes(raiz, { q }) {
     } catch (e) { avisarErro(e); } finally { suspender(false); }
   }
 
+  async function verLicencas() {
+    try {
+      const r = document.getElementById('dados-licencas') ? await abrirEmbutido('dados-licencas') : await fetch('./licencas.txt');
+      if (!r.ok) throw new Error(`licenças: ${r.status}`);
+      const texto = await r.text();
+      abrirFolha({ titulo: 'Licenças de terceiros', classe: 'alta', conteudo: h('pre.licencas', { tabIndex: 0, lang: 'en' }, texto) });
+    } catch (e) { avisarErro(e); }
+  }
+
   function pintarTudo() { pintarBackup(); pintarEspaco(); pintarColecoes(); }
 
   raiz.append(h('header.topo', null, h('h1', { tabIndex: -1 }, 'Ajustes')),
@@ -114,7 +124,10 @@ export function telaAjustes(raiz, { q }) {
         botao('Refazer análises', { icone: 'refazer', aoTocar: refazer })),
       secao('espaco', 'Espaço no aparelho', espaco),
       secao('apagar', 'Apagar tudo', h('p', null, 'Recomeça do zero, neste aparelho.'), botao('Apagar tudo', { icone: 'lixo', tipo: 'perigo', aoTocar: apagarTudo })),
-      h('p.nota.versao', null, `Meu Flash ${typeof __VERSAO__ === 'string' ? __VERSAO__ : 'em desenvolvimento'}`)));
+      secao('sobre', 'Sobre',
+        h('p.nota.versao', null, `Meu Flash ${typeof __VERSAO__ === 'string' ? __VERSAO__ : 'em desenvolvimento'}`),
+        h('p', null, 'Usa TinyCLIP e ONNX Runtime Web, da Microsoft, e fflate, sob licença MIT; e as fontes Grenze Gotisch e Hanken Grotesk, sob SIL Open Font License 1.1.'),
+        botao('Ver as licenças', { aoTocar: verLicencas }))));
   pintarTudo();
   const alvo = q.get('ver') && raiz.querySelector(`#sec-${CSS.escape(q.get('ver'))}`);
   if (alvo) requestAnimationFrame(() => alvo.scrollIntoView());

@@ -244,7 +244,7 @@
 .lista-nome { flex: 1; display: flex; align-items: center; gap: 10px; min-height: 52px; min-width: 0; padding: 6px 4px; background: none; border: 0; text-align: left; }
 .lista-nome > span:first-child { overflow: hidden; text-overflow: ellipsis; }
 .lista-nome:hover > span:first-child { text-decoration: underline; text-underline-offset: 4px; }
-.versao { padding: 24px 0; }
+.versao { padding: 0; }
 
 /* ---------- telas largas */
 @media (min-width: 900px) {
@@ -298,6 +298,8 @@
   .chamado.duvida .chamado-texto { flex: 1 1 60%; }
   .chamado.duvida .chamado-acao { width: 100%; }
 }
+
+.licencas { margin: 0; font: .8125rem/1.5 ui-monospace, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 /* Teclado virtual aberto (a altura útil encolhe): a barra de abas sai da frente do que se digita. */
 @media (max-height: 480px) and (max-width: 699px) {

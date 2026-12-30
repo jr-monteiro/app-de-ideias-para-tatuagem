@@ -5,6 +5,7 @@ import { h, icone, trocar, movimentoReduzido } from './ui/dom.js';
 import { iniciarNav, ir, voltar } from './ui/nav.js';
 import { iniciarEstado, ideia } from './ui/estado.js';
 import { limparImagensSoltas, verificarBanco } from './db.js';
+import { abrirEmbutido } from './ui/embutido.js';
 import { recuperarTexto } from './ui/diario.js';
 import { iniciarFila } from './ui/fila.js';
 import { avisar, varrerAvisos } from './ui/avisos.js';
@@ -130,34 +131,12 @@ function registrarServico() {
 // ---------------------------------------------------------------- arquivo único: modelo embutido
 
 function configurarEmbutidos() {
-  const abrir = (id) => async () => {
-    const no = document.getElementById(id);
-    if (!no) throw new Error(`Falta ${id} no arquivo`);
-    const r = fluxoDeBase64(no.textContent);
-    return new Response(r.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-  };
+  const abrir = (id) => async () => (await abrirEmbutido(id)).arrayBuffer();
   if (document.getElementById('dados-modelo')) ia.configurar({ modelo: abrir('dados-modelo'), wasm: abrir('dados-wasm') });
   else if (temPesados()) {
     ia.configurar({ modelo: (avisar) => obterPesado('modelo/visao.onnx', avisar), wasm: (avisar) => obterPesado('modelo/ort-wasm-simd-threaded.wasm', avisar) });
     manterPesados();
   }
-}
-
-/** Base64 em pedaços, para não dobrar dezenas de MB na memória de uma vez. */
-function fluxoDeBase64(t) {
-  const texto = t.trim();
-  const passo = 4 * 262144;
-  let i = 0;
-  return new ReadableStream({
-    pull(c) {
-      if (i >= texto.length) { c.close(); return; }
-      const b = atob(texto.slice(i, i + passo));
-      const u = new Uint8Array(b.length);
-      for (let k = 0; k < b.length; k++) u[k] = b.charCodeAt(k);
-      i += passo;
-      c.enqueue(u);
-    },
-  });
 }
 
 // ---------------------------------------------------------------- início

@@ -146,18 +146,18 @@ if (comModelo) {
     await foto(p, '03-decidir');
     const nome = await p.textContent('.candidato strong');
     await p.click('.candidato');
-    await p.waitForFunction((n) => document.querySelector('.topo .contagem')?.textContent === `Faltam ${n}`, antes - 1);
+    await p.waitForFunction((n) => document.querySelector('.decidir-passo .contagem')?.textContent === `Faltam ${n}`, antes - 1);
     let conf = (await acervo(p)).ideias.filter((i) => i.ia.estado === 'confirmada');
     assert.equal(conf.length, 1);
     assert.equal(conf[0].estilos.length, 1, nome);
-    await p.click('.topo >> text=Desfazer');
-    await p.waitForFunction((n) => document.querySelector('.topo .contagem')?.textContent === `Faltam ${n}`, antes);
+    await p.click('.decidir-passo >> text=Desfazer');
+    await p.waitForFunction((n) => document.querySelector('.decidir-passo .contagem')?.textContent === `Faltam ${n}`, antes);
     assert.equal((await acervo(p)).ideias.filter((i) => i.ia.estado === 'confirmada').length, 0);
     await p.click('text=Não sei');
-    await p.waitForFunction((n) => document.querySelector('.topo .contagem')?.textContent === `Faltam ${n}`, antes - 1);
+    await p.waitForFunction((n) => document.querySelector('.decidir-passo .contagem')?.textContent === `Faltam ${n}`, antes - 1);
     await p.click('text=Outro estilo');
     await p.click('.linha-estilo >> text=Tribal');
-    await p.waitForFunction((n) => /Falta/.test(document.querySelector('.topo .contagem')?.textContent) && !document.querySelector('dialog'), antes);
+    await p.waitForFunction((n) => /Falta/.test(document.querySelector('.decidir-passo .contagem')?.textContent) && !document.querySelector('dialog'), antes);
     conf = (await acervo(p)).ideias.filter((i) => i.ia.estado === 'confirmada');
     assert.deepEqual(conf.map((i) => i.estilos), [['tribal']]);
     while (await p.locator('.candidato').count()) { await p.locator('.candidato').first().click(); await p.waitForTimeout(150); }
@@ -276,6 +276,8 @@ await etapa('buscar: texto acha título, frase oferece filtros, chips e limpar',
   await p.click('.oferta');
   await p.waitForFunction(() => document.querySelectorAll('.ativo').length === 2);
   assert.equal(await p.locator('.resultados .cartao').count(), 1);
+  // Com dois estilos na ideia, a legenda precisa mostrar o que foi filtrado, e não só o primeiro.
+  assert.match(await p.textContent('.resultados .cartao'), /Neotradicional/);
   await foto(p, '06-busca');
   await p.click('text=Limpar tudo');
   await p.waitForSelector('text=Buscas recentes');
@@ -481,11 +483,104 @@ await etapa('backup 3: gravação incompleta não conta; cai no download com ins
   assert.equal(await ajuste('ultimoBackup'), null);
 }));
 
+// ================================================================ nada se perde
+/** Contexto novo com o app vazio; confere no fim que não houve erro. */
+async function limpo(fn, extra) {
+  const { ctx: c, p: q, problemas: pr } = await abrir(extra);
+  try { await fn(q, c); assert.deepEqual(pr, []); } finally { await c.close(); }
+}
+const semDono = (a) => { const ha = new Set(a.imagens.map((x) => x.id)); return a.ideias.flatMap((i) => i.imagemIds).filter((x) => !ha.has(x)); };
+const muitas = Array.from({ length: 20 }, (_, k) => ({ ...desenhos[k % desenhos.length], name: `lote-${k}.png` }));
+
+await etapa('apagar logo após abrir e desfazer mais tarde devolve também a imagem', () => limpo(async (q) => {
+  await guardar(q, [D.rosa]);
+  await q.reload();
+  await q.click('.cartao a');
+  await q.click('[aria-label="Apagar ideia"]');
+  await q.waitForTimeout(6000);
+  await q.click('.aviso >> text=Desfazer');
+  await q.waitForSelector('.cartao');
+  const a = await acervo(q);
+  assert.equal(a.ideias.length, 1);
+  assert.deepEqual(semDono(a), []);
+}));
+await etapa('fechar no meio de "todas na mesma ideia" guarda o que já entrou', () => limpo(async (q) => {
+  await q.evaluate(() => { location.hash = '#/adicionar'; });
+  await q.setInputFiles('#entrada-galeria', muitas);
+  await q.check('input[value=juntas]');
+  await q.click('.guardar-pe .botao');
+  await q.waitForFunction(() => /Guardando ([5-9]|1\d)/.test(document.querySelector('.guardar-pe')?.textContent));
+  await q.reload();
+  await q.waitForSelector('#tela h1');
+  await q.waitForTimeout(1500);
+  const a = await acervo(q);
+  assert.equal(a.ideias.length, 1);
+  assert.ok(a.ideias[0].imagemIds.length >= 4);
+  assert.deepEqual(semDono(a), []);
+}));
+await etapa('imagem escolhida enquanto as outras são guardadas não some', () => limpo(async (q) => {
+  await q.evaluate(() => { location.hash = '#/adicionar'; });
+  await q.setInputFiles('#entrada-galeria', muitas.slice(0, 15));
+  await q.click('.guardar-pe .botao');
+  await q.waitForFunction(() => /Guardando [2-5]/.test(document.querySelector('.guardar-pe')?.textContent));
+  await q.setInputFiles('#entrada-galeria', muitas.slice(15));
+  await q.waitForSelector('.corpo-ideias .cartao', { timeout: 60000 });
+  await q.evaluate(() => { location.hash = '#/adicionar'; });
+  await q.waitForSelector('#entrada-galeria', { state: 'attached' });
+  assert.equal((await acervo(q)).ideias.length + await q.locator('.tiras li').count(), 20);
+}));
+await etapa('recarregar logo após digitar não perde a última palavra', () => limpo(async (q) => {
+  await guardar(q, null, { titulo: 'Primeiro' });
+  await q.click('.cartao a');
+  await q.fill('.campo-titulo input', 'Rosa da avó');
+  await q.reload();
+  await q.waitForFunction(() => document.querySelector('.campo-titulo input')?.value === 'Rosa da avó');
+}));
+await etapa('sem nenhuma ideia, o backup diz que não há o que salvar; com ideias, diz quanto vai', () => limpo(async (q) => {
+  await aba(q, 'ajustes');
+  await q.click('.ajustes >> text=Salvar backup');
+  await q.waitForSelector('text=Ainda não há nada para salvar');
+  assert.equal(await q.locator('dialog[open]').count(), 0);
+  await guardar(q, [D.rosa, D.linha]);
+  await aba(q, 'ajustes');
+  await q.click('.ajustes >> text=Salvar backup');
+  await q.waitForSelector('dialog >> text=/2 ideias.*2 imagens/');
+}));
+const semearSimulacao = (q) => q.evaluate(async () => {
+  const b = await new Promise((ok) => { const c = document.createElement('canvas'); c.width = 600; c.height = 800; const x = c.getContext('2d'); x.fillStyle = '#b98a6d'; x.fillRect(0, 0, 600, 800); c.toBlob(ok, 'image/png'); });
+  const db = await new Promise((ok) => { const r = indexedDB.open('meu-flash'); r.onsuccess = () => ok(r.result); });
+  const tx = db.transaction(['fotosCorpo', 'simulacoes', 'imagens'], 'readwrite');
+  tx.objectStore('fotosCorpo').put({ id: 'f1', titulo: 'Pele sintética', parte: 'ombro', blob: b, mini: b, largura: 600, altura: 800, notas: '', criadaEm: 1 });
+  tx.objectStore('imagens').getAllKeys().onsuccess = (e) => { const imagemId = e.target.result[0]; tx.objectStore('simulacoes').put({ id: 's1', titulo: '', fotoCorpoId: 'f1', imagemId, camadas: [{ id: 'c1', imagemId, x: 0.5, y: 0.5, escala: 0.4, rotacao: 0, opacidade: 1 }], previa: b, criadaEm: 1, atualizadaEm: 1 }); };
+  await new Promise((ok) => { tx.oncomplete = ok; });
+  db.close();
+});
+await etapa('voltar do celular no recorte do simulador fecha só o recorte', () => limpo(async (q) => {
+  await guardar(q, [D.rosa]);
+  await q.evaluate(() => { location.hash = '#/simular'; });
+  await q.waitForSelector('.sim-inicio');
+  await semearSimulacao(q);
+  await q.reload();
+  await q.evaluate(() => { location.hash = '#/simular?sim=s1'; });
+  await q.click('.sim-ferramentas [data-id=fundo]');
+  await q.click('.sim-bt:has-text("ecort")');
+  await q.waitForSelector('.sim-recorte');
+  await q.goBack();
+  await q.waitForSelector('.sim-recorte', { state: 'detached' });
+  assert.match(q.url(), /#\/simular/);
+}));
+
 // ================================================================ offline, compartilhar e atualização
 await etapa('PWA instala, funciona sem rede e recebe imagem compartilhada', async () => {
   const { ctx: c3, p: q } = await abrir({ sw: 'allow' });
   await q.evaluate(() => navigator.serviceWorker.ready);
   await q.waitForFunction(() => navigator.serviceWorker.controller);
+  // O modelo desce depois, em segundo plano: a primeira abertura não espera por ele.
+  if (comModelo) {
+    const quantos = () => q.evaluate(async () => (await (await caches.open('mf-arquivos')).keys()).filter((k) => /visao\.onnx|\.wasm/.test(k.url)).length);
+    for (let k = 0; k < 240 && await quantos() < 2; k++) await q.waitForTimeout(250);
+    assert.equal(await quantos(), 2, 'o modelo não desceu');
+  }
   await c3.setOffline(true);
   await q.reload();
   await q.waitForSelector('text=A parede está vazia');

@@ -70,6 +70,23 @@ function montarHtml(trocas) {
   return html;
 }
 
+// ---------------------------------------------------------------- licenças de terceiros
+// Os textos saem dos próprios pacotes instalados. O que o pacote não traz (onnxruntime-web, modelo) está em licencas/,
+// copiado do repositório oficial de cada projeto.
+const versaoDe = async (p) => JSON.parse(await readFile(c('node_modules', p, 'package.json'), 'utf8')).version;
+const TERCEIROS = [
+  ['TinyCLIP ViT-40M-32-Text-19M-LAION400M (codificador de imagem, convertido para ONNX int8)', 'https://github.com/microsoft/Cream/tree/main/TinyCLIP', 'licencas/tinyclip.txt'],
+  [`ONNX Runtime Web ${await versaoDe('onnxruntime-web')}`, 'https://github.com/microsoft/onnxruntime', 'licencas/onnxruntime.txt'],
+  [`fflate ${await versaoDe('fflate')}`, 'https://github.com/101arrowz/fflate', 'node_modules/fflate/LICENSE'],
+  [`Grenze Gotisch, fonte (Fontsource ${await versaoDe('@fontsource-variable/grenze-gotisch')})`, 'https://github.com/Omnibus-Type/Grenze-Gotisch', 'node_modules/@fontsource-variable/grenze-gotisch/LICENSE'],
+  [`Hanken Grotesk, fonte (Fontsource ${await versaoDe('@fontsource-variable/hanken-grotesk')})`, 'https://github.com/marcologous/hanken-grotesk', 'node_modules/@fontsource-variable/hanken-grotesk/LICENSE'],
+  ['Avisos de terceiros contidos no ONNX Runtime (texto original, em inglês)', 'https://github.com/microsoft/onnxruntime/blob/main/ThirdPartyNotices.txt', 'licencas/onnxruntime-terceiros.txt'],
+];
+const semTexto = TERCEIROS.filter(([, , arq]) => !existsSync(c(arq))).map(([nome]) => nome);
+if (semTexto.length) parar(`falta o texto de licença de: ${semTexto.join('; ')}`);
+const regua = '='.repeat(72);
+const licencas = `Licenças de terceiros usadas pelo Meu Flash\n\n${TERCEIROS.map(([n], k) => `${k + 1}. ${n}`).join('\n')}\n\n${(await Promise.all(TERCEIROS.map(async ([n, u, arq], k) => `${regua}\n${k + 1}. ${n}\n${u}\n${regua}\n\n${(await readFile(c(arq), 'utf8')).replace(/\r\n/g, '\n').trim()}\n`))).join('\n')}`;
+
 await rm(pwa, { recursive: true, force: true });
 await mkdir(join(pwa, 'icones'), { recursive: true });
 
@@ -90,6 +107,8 @@ await writeFile(join(pwa, 'index.html'), montarHtml({
 }));
 await cp(c('src/manifest.webmanifest'), join(pwa, 'manifest.webmanifest'));
 for (const i of await readdir(c('src/icones'))) if (i.endsWith('.png')) await cp(c('src/icones', i), join(pwa, 'icones', i));
+await writeFile(join(pwa, 'licencas.txt'), licencas);
+await writeFile(join(saida, 'licencas.txt'), licencas); // acompanha o arquivo único
 if (!semModelo) {
   await mkdir(join(pwa, 'modelo'), { recursive: true });
   await cp(c('modelo/visao.onnx'), join(pwa, 'modelo/visao.onnx'));
@@ -122,13 +141,14 @@ if (/<\/script|<!--/i.test(codigo)) parar('o código ainda contém uma sequênci
 const sha = createHash('sha256').update(codigo).digest('base64');
 const icone = `data:image/png;base64,${(await readFile(c('src/icones/icone-192.png'))).toString('base64')}`;
 const apple = `data:image/png;base64,${(await readFile(c('src/icones/apple-touch-icon.png'))).toString('base64')}`;
-const embutir = async (id, arq) => `<script type="application/octet-stream" id="${id}">${gzipSync(await readFile(arq), { level: 9 }).toString('base64')}</script>`;
+const embutirBytes = (id, b) => `<script type="application/octet-stream" id="${id}">${gzipSync(b, { level: 9 }).toString('base64')}</script>`;
+const embutir = async (id, arq) => embutirBytes(id, await readFile(arq));
 const dadosModelo = semModelo ? '' : `${await embutir('dados-modelo', c('modelo/visao.onnx'))}\n${await embutir('dados-wasm', ARQUIVO_WASM)}\n`;
 const unico = montarHtml({
   csp: `<meta http-equiv="Content-Security-Policy" content="${csp(`'sha256-${sha}'`)}">`,
   icones: `<link rel="icon" type="image/png" href="${icone}">\n<link rel="apple-touch-icon" href="${apple}">`,
   estilos: `<style>${estilo}</style>`,
-  roteiro: `${dadosModelo}<script>${codigo}</script>`,
+  roteiro: `${embutirBytes('dados-licencas', Buffer.from(licencas))}\n${dadosModelo}<script>${codigo}</script>`,
 });
 await writeFile(join(saida, 'meu-flash.html'), unico);
 

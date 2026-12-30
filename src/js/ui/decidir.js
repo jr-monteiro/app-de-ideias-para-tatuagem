@@ -142,6 +142,7 @@ export function telaDecidir(raiz) {
   const parar = ouvir(pintar);
   return () => {
     parar();
+    atual = null; // uma leitura que chegue depois não cria mais endereço de imagem
     removeEventListener('keydown', aoTeclar);
     soltarUrl();
     if (feitas) reaprender().then((n) => { if (n) avisar(n === 1 ? 'Com o que você ensinou, resolvi mais 1 dúvida. Confira quando puder.' : `Com o que você ensinou, resolvi mais ${n} dúvidas. Confira quando puder.`); }).catch(() => {});
