@@ -1,0 +1,33 @@
+{
+  "name": "Meu Flash",
+  "short_name": "Meu Flash",
+  "description": "Guarde, busque e simule suas ideias de tatuagem. Tudo fica no aparelho.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./#/ideias",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0c1210",
+  "theme_color": "#0c1210",
+  "categories": ["lifestyle", "photo"],
+  "icons": [
+    { "src": "./icones/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "./icones/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "./icones/icone-mascara-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Adicionar ideia", "short_name": "Adicionar", "url": "./#/adicionar", "icons": [{ "src": "./icones/icone-192.png", "sizes": "192x192" }] },
+    { "name": "Buscar", "url": "./#/buscar", "icons": [{ "src": "./icones/icone-192.png", "sizes": "192x192" }] }
+  ],
+  "share_target": {
+    "action": "./compartilhar",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "titulo",
+      "text": "texto",
+      "url": "url",
+      "files": [{ "name": "imagens", "accept": ["image/*"] }]
+    }
+  }
+}

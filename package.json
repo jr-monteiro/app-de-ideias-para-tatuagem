@@ -1,0 +1,27 @@
+{
+  "name": "meu-flash",
+  "version": "1.0.0",
+  "description": "App pessoal e offline para guardar, buscar e simular ideias de tatuagem.",
+  "private": true,
+  "type": "module",
+  "license": "UNLICENSED",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node ferramentas/build.mjs",
+    "build:sem-modelo": "node ferramentas/build.mjs --sem-modelo",
+    "servir": "node ferramentas/servir.mjs",
+    "icones": "node ferramentas/icones.mjs",
+    "test": "node --test \"testes/*.test.*\"",
+    "e2e": "node testes/e2e-interface.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/grenze-gotisch": "6.0.2",
+    "@fontsource-variable/hanken-grotesk": "6.0.2",
+    "fflate": "0.8.4",
+    "onnxruntime-web": "1.31.1"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "fake-indexeddb": "6.2.9"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+
+# segredos
+.env*
+*.pem
+*.key
+
+# backups do app (contêm ideias e fotos pessoais)
+meu-flash-*.zip
